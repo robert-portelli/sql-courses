@@ -16,7 +16,6 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
-
   app:
     build: .
     container_name: sql_course_app
@@ -32,6 +31,5 @@ services:
       db:
         condition: service_healthy
     command: sleep infinity
-
 volumes:
   pgdata:
