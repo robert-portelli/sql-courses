@@ -1,0 +1,37 @@
+---
+services:
+  db:
+    image: postgres:16
+    container_name: sql_course_db
+    environment:
+      POSTGRES_USER: dev
+      POSTGRES_PASSWORD: dev
+      POSTGRES_DB: sql_course
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dev -d sql_course"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    container_name: sql_course_app
+    working_dir: /app
+    environment:
+      DATABASE_URL: postgres://dev:dev@db:5432/sql_course
+      PYTHONUNBUFFERED: "1"
+      PYTHONPATH: /app
+      PYTHONSTARTUP: /app/.config/python/startup.py
+    volumes:
+      - .:/app
+    depends_on:
+      db:
+        condition: service_healthy
+    command: sleep infinity
+
+volumes:
+  pgdata:
