@@ -39,8 +39,8 @@ class Paths:
     """
 
     # User-provided inputs
-    num_parents: int
     course_name: str
+    num_parents: int = 1  # paths computed from this lib/paths.py
 
     # Computed outputs (populated in __post_init__)
     # Defaults are placeholders required for dataclass field definition; they are
