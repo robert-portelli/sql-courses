@@ -1,35 +1,82 @@
 ---
 services:
-  db:
+  # =====================
+  # DEV PROFILE
+  # =====================
+  dev-db:
     image: postgres:16
-    container_name: sql_course_db
+    container_name: sql_artifacts_dev_db
     environment:
       POSTGRES_USER: dev
       POSTGRES_PASSWORD: dev
-      POSTGRES_DB: sql_course
+      POSTGRES_DB: sql_artifacts_dev_db
     ports:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U dev -d sql_course"]
+      test: ["CMD-SHELL", "pg_isready -U dev -d sql_artifacts_dev_db"]
       interval: 5s
       timeout: 5s
       retries: 10
-  app:
-    build: .
-    container_name: sql_course_app
+    profiles: ["dev"]
+  dev:
+    container_name: sql_artifacts_dev
+    build:
+      context: .
+      dockerfile: Dockerfile
     working_dir: /app
     environment:
-      DATABASE_URL: postgres://dev:dev@db:5432/sql_course
+      DATABASE_URL: postgres://dev:dev@dev-db:5432/sql_artifacts_dev_db
+      PYTHONPATH: /app/src
       PYTHONUNBUFFERED: "1"
-      PYTHONPATH: /app
       PYTHONSTARTUP: /app/.config/python/startup.py
     volumes:
       - .:/app
     depends_on:
-      db:
+      dev-db:
         condition: service_healthy
     command: sleep infinity
+    profiles: ["dev"]
+  # =====================
+  # EPHEMERAL TEST PROFILE
+  # =====================
+  test-db:
+    image: postgres:16
+    container_name: sql_artifacts_test_db
+    environment:
+      POSTGRES_USER: test
+      POSTGRES_PASSWORD: test
+      POSTGRES_DB: sql_artifacts_test_db
+    ports:
+      - "55432:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U test -d sql_artifacts_test_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    profiles: ["ephemeral"]
+  test-runner:
+    container_name: sql_artifacts_test_runner
+    build:
+      context: .
+      dockerfile: Dockerfile
+    working_dir: /app
+    environment:
+      DATABASE_URL: postgres://test:test@test-db:5432/sql_artifacts_test_db
+      PYTHONPATH: /app/src
+      PYTHONUNBUFFERED: "1"
+      PYTHONSTARTUP: /app/.config/python/startup.py
+    volumes:
+      - .:/app
+      - coverage_data:/tmp/coverage
+    depends_on:
+      test-db:
+        condition: service_healthy
+    command: python -m pytest
+    profiles: ["ephemeral"]
 volumes:
   pgdata:
+  coverage_data:
