@@ -1,62 +1,81 @@
-# Makefile - sql-course (Docker Compose)
-
 COMPOSE ?= docker compose
-APP ?= app
-DB ?= db
 
-.PHONY: help up down restart logs status shell python test cov dbsh reset-db tree
+DEV_PROFILE ?= dev
+TEST_PROFILE ?= ephemeral
+
+DEV ?= dev
+DEV_DB ?= dev-db
+TEST ?= test-runner
+TEST_DB ?= test-db
+
+TEST_ARGS ?=
+
+.PHONY: help build dev-up dev-down dev-restart dev-logs dev-status dev-shell dev-python \
+        test test-cov test-up test-down test-logs dbsh reset-dev-db tree
 
 help:
 	@echo ""
-	@echo "sql-course targets:"
-	@echo "  make up        Start services in background (build if needed)"
-	@echo "  make down      Stop services"
-	@echo "  make restart   Rebuild/restart services"
-	@echo "  make logs      Follow logs"
-	@echo "  make status    Show container status"
-	@echo "  make shell     Open a shell in the app container"
-	@echo "  make python    Run python in the app container"
-	@echo "  make test      Run pytest"
-	@echo "  make cov       Run pytest with coverage (project-wide)"
-	@echo "  make dbsh      Open psql in the db container"
-	@echo "  make reset-db  Wipe the database volume and start fresh"
-	@echo "  make tree      Show project structure"
+	@echo "targets:"
+	@echo "  make dev-up        Start dev profile (db + dev container)"
+	@echo "  make dev-down      Stop dev profile"
+	@echo "  make dev-shell     Shell into dev container"
+	@echo "  make dev-python    Run python in dev container"
+	@echo "  make dbsh          Open psql to dev-db"
+	@echo "  make reset-dev-db  Wipe dev-db volume and restart dev profile"
+	@echo "  make test          Run tests in ephemeral profile (fresh db)"
+	@echo "  make test-cov      Run tests with coverage in ephemeral profile"
+	@echo "  make tree          Show project structure"
 	@echo ""
 
-up:
-	$(COMPOSE) up -d --build
+build:
+	$(COMPOSE) build
 
-down:
-	$(COMPOSE) down
+dev-up:
+	$(COMPOSE) --profile $(DEV_PROFILE) up -d --build
 
-restart:
-	$(COMPOSE) down
-	$(COMPOSE) up -d --build
+dev-down:
+	$(COMPOSE) --profile $(DEV_PROFILE) down
 
-logs:
-	$(COMPOSE) logs -f --tail=200
+dev-restart:
+	$(COMPOSE) --profile $(DEV_PROFILE) down
+	$(COMPOSE) --profile $(DEV_PROFILE) up -d --build
 
-status:
-	$(COMPOSE) ps
+dev-logs:
+	$(COMPOSE) --profile $(DEV_PROFILE) logs -f --tail=200
 
-shell:
-	$(COMPOSE) exec $(APP) bash
+dev-status:
+	$(COMPOSE) --profile $(DEV_PROFILE) ps
 
-python:
-	$(COMPOSE) exec $(APP) python
+dev-shell:
+	$(COMPOSE) --profile $(DEV_PROFILE) exec $(DEV) bash
 
-test:
-	$(COMPOSE) exec $(APP) python -m pytest -q
-
-cov:
-	$(COMPOSE) exec $(APP) python -m pytest -q --cov=. --cov-report=term-missing
+dev-python:
+	$(COMPOSE) --profile $(DEV_PROFILE) exec $(DEV) python
 
 dbsh:
-	$(COMPOSE) exec $(DB) psql -U dev -d sql_course
+	$(COMPOSE) --profile $(DEV_PROFILE) exec $(DEV_DB) psql -U dev -d sql_artifacts_dev_db
 
-reset-db:
-	$(COMPOSE) down -v
-	$(COMPOSE) up -d --build
+reset-dev-db:
+	$(COMPOSE) --profile $(DEV_PROFILE) down -v
+	$(COMPOSE) --profile $(DEV_PROFILE) up -d --build
+
+# Ephemeral test run: start test-db, run test-runner once, remove test-runner container after exit.
+test:
+	$(COMPOSE) --profile $(TEST_PROFILE) run --rm $(TEST) python -m pytest $(TEST_ARGS)
+
+test-cov:
+	$(COMPOSE) --profile $(TEST_PROFILE) run --rm $(TEST) \
+		python -m pytest --cov=src --cov-report=term-missing $(TEST_ARGS)
+
+# Optional: keep ephemeral services running for debugging
+test-up:
+	$(COMPOSE) --profile $(TEST_PROFILE) up -d --build
+
+test-down:
+	$(COMPOSE) --profile $(TEST_PROFILE) down -v
+
+test-logs:
+	$(COMPOSE) --profile $(TEST_PROFILE) logs -f --tail=200
 
 tree:
 	@tree -a --prune -I "*~|__pycache__|*.bak*|.git|*_cache"
