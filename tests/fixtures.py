@@ -31,3 +31,17 @@ def fx_repo_root(tmp_path: Path) -> Path:
     root = tmp_path / "repo"
     root.mkdir()
     return root
+
+
+@pytest.fixture
+def fx_paths_module_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    root = tmp_path / "repo"
+    root.mkdir()
+    module_file = root / "lvl0" / "paths.py"
+    module_file.parent.mkdir(parents=True, exist_ok=True)
+    module_file.write_text("# dummy\n", encoding="utf-8")
+
+    import lib.paths as paths_module
+
+    monkeypatch.setattr(paths_module, "__file__", str(module_file))
+    return root

@@ -1,4 +1,4 @@
-# tests/test_paths.py
+# tests/lib/unit/test_paths.py
 from __future__ import annotations
 
 from dataclasses import FrozenInstanceError
@@ -6,8 +6,6 @@ from pathlib import Path
 
 import pytest
 
-# Adjust this import to match your project.
-# Example: from lib.paths import Paths
 from lib.paths import Paths
 
 
@@ -27,58 +25,32 @@ def _make_repo_layout(
         (root / "courses" / course / "data").mkdir(parents=True, exist_ok=True)
 
 
-def _place_module_file_under(root: Path, *, depth_under_root: int = 2) -> Path:
-    """
-    Create a dummy path like:
-      <root>/a/b/paths.py   (depth_under_root=2)
-    Returns that file path.
-    """
-    d = root
-    for i in range(depth_under_root):
-        d = d / f"lvl{i}"
-    d.mkdir(parents=True, exist_ok=True)
-    module_file = d / "paths.py"
-    module_file.write_text(
-        "# dummy module file for __file__ resolution\n",
-        encoding="utf-8",
-    )
-    return module_file
+def test_paths_happy_path(
+    fx_paths_module_file: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = fx_paths_module_file
+    _make_repo_layout(root, course="intermediate_sql")
 
+    # fx_paths_module_file sets lib.paths.__file__ to <root>/lvl0/paths.py, so:
+    # Path(__file__).resolve().parents[1] == <root>
+    p = Paths(num_parents=1, course_name="intermediate_sql")
 
-def test_paths_happy_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    repo_root = tmp_path / "repo"
-    repo_root.mkdir()
-    _make_repo_layout(repo_root, course="intermediate_sql")
-    module_file = _place_module_file_under(repo_root, depth_under_root=2)
-
-    # Paths uses Path(__file__) from its defining module; patch that module's __file__
-    import lib.paths as paths_module
-
-    monkeypatch.setattr(paths_module, "__file__", str(module_file))
-
-    p = Paths(num_parents=2, course_name="intermediate_sql")
-
-    assert p.base_dir == repo_root
-    assert p.data_dir == repo_root / "courses" / "intermediate_sql" / "data"
+    assert p.base_dir == root
+    assert p.data_dir == root / "courses" / "intermediate_sql" / "data"
 
 
 def test_course_name_is_stripped(
-    tmp_path: Path,
+    fx_paths_module_file: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    repo_root = tmp_path / "repo"
-    repo_root.mkdir()
-    _make_repo_layout(repo_root, course="intermediate_sql")
-    module_file = _place_module_file_under(repo_root, depth_under_root=1)
-
-    import lib.paths as paths_module
-
-    monkeypatch.setattr(paths_module, "__file__", str(module_file))
+    root = fx_paths_module_file
+    _make_repo_layout(root, course="intermediate_sql")
 
     p = Paths(num_parents=1, course_name="  intermediate_sql  ")
 
     assert p.course_name == "intermediate_sql"
-    assert p.data_dir == repo_root / "courses" / "intermediate_sql" / "data"
+    assert p.data_dir == root / "courses" / "intermediate_sql" / "data"
 
 
 @pytest.mark.parametrize("num_parents", [-1, -5])
@@ -121,59 +93,38 @@ def test_missing_project_root_dir_raises(
     ],
 )
 def test_missing_courses_or_lib_dirs_raises_value_error(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
+    fx_paths_module_file: Path,
     with_courses: bool,
     with_lib: bool,
 ) -> None:
-    repo_root = tmp_path / "repo"
-    repo_root.mkdir()
+    root = fx_paths_module_file
     _make_repo_layout(
-        repo_root,
+        root,
         course="intermediate_sql",
         with_courses=with_courses,
         with_lib=with_lib,
         with_data=False,
     )
-    module_file = _place_module_file_under(repo_root, depth_under_root=1)
-
-    import lib.paths as paths_module
-
-    monkeypatch.setattr(paths_module, "__file__", str(module_file))
 
     with pytest.raises(ValueError, match=r"does not look like a project root"):
         Paths(num_parents=1, course_name="intermediate_sql")
 
 
 def test_missing_data_dir_raises_file_not_found(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
+    fx_paths_module_file: Path,
 ) -> None:
-    repo_root = tmp_path / "repo"
-    repo_root.mkdir()
-    _make_repo_layout(repo_root, course="intermediate_sql", with_data=False)
-    module_file = _place_module_file_under(repo_root, depth_under_root=1)
-
-    import lib.paths as paths_module
-
-    monkeypatch.setattr(paths_module, "__file__", str(module_file))
+    root = fx_paths_module_file
+    _make_repo_layout(root, course="intermediate_sql", with_data=False)
 
     with pytest.raises(FileNotFoundError):
         Paths(num_parents=1, course_name="intermediate_sql")
 
 
 def test_frozen_dataclass_is_read_only(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
+    fx_paths_module_file: Path,
 ) -> None:
-    repo_root = tmp_path / "repo"
-    repo_root.mkdir()
-    _make_repo_layout(repo_root, course="intermediate_sql")
-    module_file = _place_module_file_under(repo_root, depth_under_root=1)
-
-    import lib.paths as paths_module
-
-    monkeypatch.setattr(paths_module, "__file__", str(module_file))
+    root = fx_paths_module_file
+    _make_repo_layout(root, course="intermediate_sql")
 
     p = Paths(num_parents=1, course_name="intermediate_sql")
 
